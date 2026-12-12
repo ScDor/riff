@@ -17,6 +17,7 @@ class Violation(NamedTuple):
         line_end (int, optional): The ending line number of the violation.
         column_start (int, optional): The starting column number of the violation.
         column_end (int, optional): The ending column number of the violation.
+        raw (dict, optional): Original Ruff diagnostic, including unmodeled fields.
     """
 
     error_code: str
@@ -29,6 +30,7 @@ class Violation(NamedTuple):
     line_end: int | None = None
     column_start: int | None = None
     column_end: int | None = None
+    raw: dict | None = None
 
     @property
     def github_annotation(self: "Violation") -> str:
@@ -50,6 +52,7 @@ class Violation(NamedTuple):
     def parse(raw: dict) -> "Violation":
         fix: dict = raw.get("fix") or {}
         return Violation(
+            raw=raw,
             linter_name="Ruff",
             error_code=raw["code"],
             line_start=raw["location"]["row"],

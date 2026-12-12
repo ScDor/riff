@@ -1,0 +1,75 @@
+import json
+from pathlib import Path
+
+import pytest
+from git import Repo
+from typer.testing import CliRunner, Result
+
+from riff.riff import app
+
+
+@pytest.fixture
+def source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.chdir(tmp_path)
+    repo = Repo.init(tmp_path)
+    path = tmp_path / "example.py"
+    path.write_text("import os\n")
+    repo.index.add([path.name])
+    repo.index.commit("Baseline")
+    path.write_text("import os\nimport sys\n")
+    return path
+
+
+def run_riff(source: Path, *options: str) -> Result:
+    return CliRunner().invoke(
+        app, [*options, "--base-branch", "HEAD", "--isolated", source.name]
+    )
+
+
+@pytest.mark.parametrize("options", [["--format", "json"], ["--output-format=json"]])
+def test_json_output(source: Path, options: list[str]) -> None:
+    result = run_riff(source, *options)
+    assert result.exit_code == 1
+    (diagnostic,) = json.loads(result.stdout)
+    assert diagnostic["filename"] == str(source)
+    assert diagnostic["code"] == "F401"
+    assert diagnostic["location"] == {"row": 2, "column": 8}
+    assert diagnostic["fix"]["edits"]
+
+
+@pytest.mark.parametrize("contents", ["import os\n", "import os\nx = 1\n"])
+def test_empty_json(source: Path, contents: str) -> None:
+    source.write_text(contents)
+    result = run_riff(source, "--format=json")
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == []
+
+
+@pytest.mark.parametrize(
+    "options", [[], ["--format=text"], ["--output-format", "text"]]
+)
+def test_text_output(source: Path, options: list[str]) -> None:
+    result = run_riff(source, *options, "--print-github-annotation")
+    assert result.exit_code == 1
+    assert result.stdout.startswith(
+        "Found 1 ruff violations:\n::error file=example.py,line=2,"
+    )
+
+
+def test_json_with_annotations(source: Path) -> None:
+    result = run_riff(source, "--format=json", "--print-github-annotation")
+    assert result.exit_code == 1
+    assert len(json.loads(result.stdout)) == 1
+    assert "::error file=example.py,line=2," in result.stderr
+
+
+def test_json_includes_always_fail_on(source: Path) -> None:
+    result = run_riff(source, "--output-format", "json", "--always-fail-on", "F401")
+    assert result.exit_code == 1
+    assert [item["location"]["row"] for item in json.loads(result.stdout)] == [1, 2]
+
+
+def test_invalid_format() -> None:
+    result = CliRunner().invoke(app, ["--format", "xml"])
+    assert result.exit_code == 2  # noqa: PLR2004
+    assert not result.stdout
