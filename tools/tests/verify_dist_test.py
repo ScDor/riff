@@ -1,3 +1,5 @@
+"""Exercise the release gate with Hatchling archives."""
+
 import tarfile
 from importlib.metadata import version
 from pathlib import Path
@@ -10,6 +12,7 @@ from tools.verify_dist import verify_dist
 
 
 def test_verify_dist(tmp_path: Path) -> None:
+    """Reject extra, incomplete and damaged distributions."""
     wheel = tmp_path / build_wheel(str(tmp_path))
     source = tmp_path / build_sdist(str(tmp_path))
     verify_dist(tmp_path)

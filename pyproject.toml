@@ -6,13 +6,14 @@ build-backend = "hatchling.build"
 lint.select = ["ALL"]
 lint.ignore = [
     "COM812", "ISC001", # Conflicting with Ruff formatting.
-    "D", # Preserve the project's existing docstring style.
+    "D203", "D213", # Prefer D211 and D212 over their conflicting alternatives.
     "E501", # Allow long prose and URLs the formatter leaves intact.
 ]
 target-version = "py310"
 line-length = 88
 
 [tool.ruff.lint.per-file-ignores]
+"riff/**" = ["D"] # Preserve the existing package and test docstring style.
 "riff/tests/*.py" = ["INP001", "S101"] # Unpackaged pytest modules use assert.
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]

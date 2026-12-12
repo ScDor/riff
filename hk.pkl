@@ -3,6 +3,14 @@ amends "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Config.
 import "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Builtins.pkl"
 
 local uv = "uv run --locked --all-extras "
+local lint = new Step {
+  check = uv + "ruff check -- {{files}}"
+  fix = uv + "ruff check --fix -- {{files}}"
+}
+local format = new Step {
+  check = uv + "ruff format --check -- {{files}}"
+  fix = uv + "ruff format -- {{files}}"
+}
 local fast = new Mapping<String, Step> {
   ["check_merge_conflict"] = Builtins.check_merge_conflict
   ["detect_private_key"] = (Builtins.detect_private_key) {
@@ -11,8 +19,6 @@ local fast = new Mapping<String, Step> {
   }
   ["newlines"] = Builtins.newlines
   ["trailing-whitespace"] = Builtins.trailing_whitespace
-  // Riff tracks JSON, YAML and Python by extension. Extend these globs if
-  // adding notebooks, extensionless scripts or other file types.
   ["json"] {
     glob = "*.json"
     exclude = ".vscode/**"
@@ -27,19 +33,14 @@ local fast = new Mapping<String, Step> {
     check = uv + "name-tests-test {{files}}"
   }
   ["docstrings"] {
-    glob = "*.py"
+    types = List("python")
     check = uv + "check-docstring-first {{files}}"
   }
-  ["ruff"] {
-    glob = List("*.py", "*.pyi")
-    check = uv + "ruff check -- {{files}}"
-    fix = uv + "ruff check --fix -- {{files}}"
-  }
-  ["format"] {
-    glob = List("*.py", "*.pyi")
-    check = uv + "ruff format --check -- {{files}}"
-    fix = uv + "ruff format -- {{files}}"
-  }
+  ["ruff"] = (lint) { types = List("python") }
+  ["format"] = (format) { types = List("python") }
+  // hk classifies notebooks separately from Python scripts and stubs.
+  ["ruff-notebooks"] = (lint) { glob = "*.ipynb" }
+  ["format-notebooks"] = (format) { glob = "*.ipynb" }
 }
 
 hooks = new {

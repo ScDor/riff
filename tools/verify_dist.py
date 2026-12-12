@@ -1,3 +1,5 @@
+"""Verify Riff release archives before publication."""
+
 import gzip
 import tarfile
 from configparser import ConfigParser
@@ -9,6 +11,7 @@ MODULES = ("riff/riff.py", "riff/logger.py", "riff/utils.py", "riff/violation.py
 
 
 def verify_dist(dist: Path) -> None:
+    """Check the distribution pair, archive integrity and CLI entry point."""
     stem = f"riff-{version('riff')}"
     wheel = dist / f"{stem}-py3-none-any.whl"
     source = dist / f"{stem}.tar.gz"

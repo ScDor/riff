@@ -1,0 +1,1 @@
+"""Test the release checks."""
