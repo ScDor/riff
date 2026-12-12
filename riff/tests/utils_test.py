@@ -24,6 +24,7 @@ def test_parse_ruff_output_valid_one() -> None:
                 "end_location": {"row": end_row, "column": end_column},
                 "message": error_message,
                 "fix": {"message": fix_suggestion},
+                "url": "https://example.org/rule",
             }
         ]
     )
@@ -38,5 +39,6 @@ def test_parse_ruff_output_valid_one() -> None:
         line_end=end_row,
         column_start=start_column,
         column_end=end_column,
+        raw=json.loads(mocked_ruff_output)[0],
     )
     assert parse_ruff_output(mocked_ruff_output) == (violation,)

@@ -1,5 +1,11 @@
+import os
 from pathlib import Path
 from typing import NamedTuple
+
+# GitHub Actions toolkit's escapeProperty encoding for workflow commands.
+_GITHUB_PROPERTY_ESCAPES = str.maketrans(
+    {"%": "%25", "\r": "%0D", "\n": "%0A", ":": "%3A", ",": "%2C"}
+)
 
 
 class Violation(NamedTuple):
@@ -17,6 +23,7 @@ class Violation(NamedTuple):
         line_end (int, optional): The ending line number of the violation.
         column_start (int, optional): The starting column number of the violation.
         column_end (int, optional): The ending column number of the violation.
+        raw (dict, optional): Original Ruff diagnostic, including unmodeled fields.
     """
 
     error_code: str
@@ -29,10 +36,14 @@ class Violation(NamedTuple):
     line_end: int | None = None
     column_start: int | None = None
     column_end: int | None = None
+    raw: dict | None = None
 
-    @property
-    def github_annotation(self: "Violation") -> str:
-        relative_path = self.path.relative_to(Path.cwd())
+    def github_annotation_from(self, repo_root: Path) -> str:
+        relative_path = (
+            Path(os.path.relpath(self.path, repo_root))
+            .as_posix()
+            .translate(_GITHUB_PROPERTY_ESCAPES)
+        )
         annotation_parts = [f"::error file={relative_path}", f"line={self.line_start}"]
 
         if self.line_end:
@@ -50,6 +61,7 @@ class Violation(NamedTuple):
     def parse(raw: dict) -> "Violation":
         fix: dict = raw.get("fix") or {}
         return Violation(
+            raw=raw,
             linter_name="Ruff",
             error_code=raw["code"],
             line_start=raw["location"]["row"],

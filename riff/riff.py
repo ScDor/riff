@@ -1,7 +1,9 @@
+import json
 import subprocess
 from collections.abc import Iterable
+from enum import Enum
 from pathlib import Path
-from typing import NoReturn
+from typing import Annotated, NoReturn
 
 import typer
 from packaging.version import InvalidVersion, Version
@@ -17,7 +19,9 @@ from riff.violation import Violation
 app = typer.Typer(no_args_is_help=True, invoke_without_command=True)
 
 
-class ArgumentNotSupportedError(Exception): ...
+class OutputFormat(str, Enum):
+    TEXT = "text"
+    JSON = "json"
 
 
 def run_ruff(ruff_args: list[str]) -> subprocess.CompletedProcess:
@@ -37,8 +41,6 @@ def run_ruff(ruff_args: list[str]) -> subprocess.CompletedProcess:
             - returncode: The exit status of the 'ruff' command process.
             - stdout: The standard output (stdout) of the 'ruff' command as a string.
             - stderr: The standard error (stderr) of the 'ruff' command as a string.
-    Raises:
-        ArgumentNotSupportedError: Raised if the `--output-format` argument is included in ruff_args.
 
     Note:
         If the `ruff` command exits with a non-zero status code, the returncode attribute
@@ -47,9 +49,6 @@ def run_ruff(ruff_args: list[str]) -> subprocess.CompletedProcess:
     if not ruff_args:
         logger.debug("No ruff arguments provided, using default: '.'")
         ruff_args = ["."]
-    elif "--output-format" in ruff_args:
-        logger.error("the `--output-format` argument is not (yet) supported")
-        raise ArgumentNotSupportedError
     elif "check" in ruff_args:
         logger.debug("Removing 'check' from ruff_args, it will be added later")
         ruff_args.remove("check")
@@ -144,6 +143,24 @@ def validate_ruff_installation() -> None:
         typer.Exit(1)
 
 
+def print_violations(
+    violations: tuple[Violation, ...],
+    output_format: OutputFormat,
+    annotation_root: Path | None,
+) -> None:
+    as_json = output_format is OutputFormat.JSON
+    if as_json:
+        typer.echo(json.dumps([violation.raw for violation in violations]))
+    elif violations:
+        typer.echo(f"Found {len(violations)} ruff violations:")
+
+    for violation in violations:
+        if not as_json:
+            logger.error(violation)
+        if annotation_root is not None:
+            typer.echo(violation.github_annotation_from(annotation_root), err=as_json)
+
+
 @app.command(
     context_settings={
         "allow_extra_args": True,
@@ -155,37 +172,33 @@ def main(  # dead: disable
     always_fail_on: list[str] = None,  # type:ignore[assignment] # noqa: RUF013  # typer doesn't support `| None`
     print_github_annotation: bool = False,
     base_branch: str = "origin/main",
+    output_format: Annotated[
+        OutputFormat, typer.Option("--output-format", "--format")
+    ] = OutputFormat.TEXT,
 ) -> NoReturn:
-    validate_repo_path()  # raises if a repo isn't found at cwd or above
+    repo_root = validate_repo_path()
+    annotation_root = repo_root if print_github_annotation else None
     validate_ruff_installation()  # raises if ruff is not installed/outdated version
 
     if not (modified_lines := parse_git_modified_lines(base_branch)):
         logger.info("No git-modified lines detected, exiting.")
+        print_violations((), output_format, annotation_root)
         raise typer.Exit(0)
 
-    try:
-        ruff_process_result = run_ruff(context.args)
-    except ArgumentNotSupportedError:
-        raise typer.Exit(1) from None  # no need for whole stack trace
+    ruff_process_result = run_ruff(context.args)
     if ruff_process_result.stderr:
         logger.error(f"Ruff failed running, stderr:\n{ruff_process_result.stderr}")
         raise typer.Exit(1)
 
-    if not (
-        filtered_violations := filter_violations(
-            violations=parse_ruff_output(ruff_process_result.stdout),
-            git_modified_lines=modified_lines,
-            always_fail_on=always_fail_on,
-        )
-    ):
+    filtered_violations = filter_violations(
+        violations=parse_ruff_output(ruff_process_result.stdout),
+        git_modified_lines=modified_lines,
+        always_fail_on=always_fail_on,
+    )
+    print_violations(filtered_violations, output_format, annotation_root)
+    if not filtered_violations:
         logger.success("No ruff violations found ⚡")
         raise typer.Exit(0)
-
-    print(f"Found {len(filtered_violations)} ruff violations:")  # noqa: T201
-    for violation in filtered_violations:
-        logger.error(violation)
-        if print_github_annotation:
-            print(violation.github_annotation)  # noqa: T201
     raise typer.Exit(1)
 
 

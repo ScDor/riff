@@ -43,13 +43,16 @@ To pass other arguments to Riff (and Ruff), add the `args` key, e.g.
 ```
 
 ### Riff Arguments
+* `--output-format` (alias `--format`) accepts `text` (default) or `json`.
+  * `riff --format json > findings.json` writes an array of the original Ruff diagnostics that pass Riff's filters. Findings exit 1. No changed lines or a successfully filtered empty result yields `[]` and exits 0.
+  * In JSON mode, requested GitHub annotations go to stderr. Redirect Riff's stdout as shown above. In either mode, if Ruff redirects its own report (for example with `--output-file`), Riff cannot filter it and exits 1 without printing findings.
+  * As in text mode, any stderr from Ruff, including a warning, stops Riff before filtering. Riff exits 1 without printing JSON in this case.
 * `always-fail-on`: comma-separated list of Ruff error codes. When detected by Ruff, Riff will consider them as failures, even if they're not in lines modified in the current branch.
 * `print-github-annotation`: boolean (default `false`). When set to `true`, will add [GitHub Annotations](https://dailystuff.nl/blog/2023/extending-github-actions-with-annotations), making the violations more visible when reviewing code in GitHub's `Modified Files` tab.
 * `base-branch`: string (default `origin/main`). Change to `origin/master` or whatever your base branch is named.
 
 ## Limitations
 * When using Ruff's `--fix` feature, Ruff will fix everything it is [configured](https://beta.ruff.rs/docs/configuration/) to, regardless of the modified lines. Riff cannot control this behavior.
-* Riff cannot _currently_ run Ruff with a `--output-format` configuration. (see [here](https://github.com/dorschw/riff/issues/9))
 
 ## Alternatives
 * [GENWAY-AI/snaplint](https://github.com/GENWAY-AI/snaplint)

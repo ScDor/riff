@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-from pytest_mock.plugin import MockerFixture
 
 from riff.violation import Violation
 
@@ -71,11 +70,21 @@ def test_violation_init() -> None:
 @pytest.mark.parametrize(
     ("violation", "expected_annotation"), VIOLATIONS_EXPECTED_ANNOTATIONS
 )
-def test_github_annotation(
-    violation: Violation, expected_annotation: str, mocker: MockerFixture
-) -> None:
-    mocker.patch.object(Path, "cwd", return_value=Path("/path/to/"))
-    assert violation.github_annotation == expected_annotation
+def test_github_annotation(violation: Violation, expected_annotation: str) -> None:
+    assert violation.github_annotation_from(Path("/path/to")) == expected_annotation
+
+
+def test_annotation_escapes_github_file_property() -> None:
+    violation = Violation(
+        error_code="F401",
+        path=Path("/repo/src,legacy/100%:example.py"),
+        line_start=1,
+        message="Unused import",
+        linter_name="Ruff",
+    )
+    assert violation.github_annotation_from(Path("/repo")).startswith(
+        "::error file=src%2Clegacy/100%25%3Aexample.py,line=1::"
+    )
 
 
 def test_parse() -> None:
