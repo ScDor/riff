@@ -62,3 +62,7 @@ dev = [
     "ty",
     "validate-pyproject[all]",
 ]
+
+[tool.uv]
+# Renovate lock maintenance has no release timestamp. Age each candidate in uv.
+exclude-newer = "7 days"

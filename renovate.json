@@ -8,6 +8,12 @@
   "lockFileMaintenance": {"enabled": true},
   "packageRules": [
     {
+      "description": "uv enforces the seven-day cooldown per package during lock refreshes",
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "minimumReleaseAge": null
+    },
+    {
       "groupName": "ruff",
       "matchPackageNames": ["/ruff/"]
     },
