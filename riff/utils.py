@@ -101,21 +101,21 @@ def parse_git_modified_lines(
 
 def validate_repo_path() -> Path:
     """
-    Validate and retrieve the repository path.
+    Validate and retrieve the working tree root.
 
     This function attempts to identify the parent directory of the current Git repository.
     It does so by searching upwards from the current working directory for the nearest Git repository.
-    If a valid Git repository is found, the function returns the resolved path of its parent directory.
+    If a valid Git repository is found, the function returns the resolved working tree root.
     If no Git repository is found, an error message is logged, and the application exits with a non-zero status.
 
     Returns:
-        Path: The resolved path of the parent directory of the detected Git repository.
+        Path: The resolved working tree root.
 
     Raises:
         typer.Exit: Raised with a status code of 1 if a Git repository is not found in the directory hierarchy.
     """
     try:
-        return Path(git.Repo(search_parent_directories=True).git_dir).parent.resolve()
+        return Path(git.Repo(search_parent_directories=True).working_dir).resolve()
     except git.exc.InvalidGitRepositoryError:
         logger.error(f"Cannot detect repository in {Path.cwd()}")
         raise typer.Exit(1) from None  # no need for whole stack trace

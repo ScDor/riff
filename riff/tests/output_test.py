@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -22,7 +23,7 @@ def source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def run_riff(source: Path, *options: str) -> Result:
     return CliRunner().invoke(
-        app, [*options, "--base-branch", "HEAD", "--isolated", source.name]
+        app, [*options, "--base-branch", "HEAD", "--isolated", os.path.relpath(source)]
     )
 
 
@@ -56,33 +57,30 @@ def test_text_output(source: Path, options: list[str]) -> None:
     )
 
 
-def test_json_with_annotations(source: Path) -> None:
+@pytest.mark.parametrize("directory", [".", "src"])
+def test_json_with_annotations(
+    source: Path, directory: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cwd = source.parent / directory
+    cwd.mkdir(exist_ok=True)
+    monkeypatch.chdir(cwd)
     result = run_riff(source, "--format=json", "--print-github-annotation")
     assert result.exit_code == 1
     assert len(json.loads(result.stdout)) == 1
     assert "::error file=example.py,line=2," in result.stderr
 
 
-def test_annotation_from_subdirectory(
+def test_annotation_in_linked_worktree(
     source: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    subdir = source.parent / "src"
-    subdir.mkdir()
-    monkeypatch.chdir(subdir)
-    result = CliRunner().invoke(
-        app,
-        [
-            "--format=json",
-            "--print-github-annotation",
-            "--base-branch",
-            "HEAD",
-            "--isolated",
-            "..",
-        ],
-    )
+    checkout = source.parent / "linked"
+    Repo(source.parent).git.worktree("add", "--detach", checkout, "HEAD")
+    monkeypatch.chdir(checkout)
+    target = checkout / source.name
+    target.write_text("\nimport sys\n")
+    result = run_riff(target, "--print-github-annotation", "--always-fail-on", "F401")
     assert result.exit_code == 1
-    assert len(json.loads(result.stdout)) == 1
-    assert "::error file=example.py,line=2," in result.stderr
+    assert "::error file=example.py,line=2," in result.stdout
 
 
 def test_json_includes_always_fail_on(source: Path) -> None:
