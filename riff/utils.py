@@ -1,4 +1,3 @@
-import json
 import pprint
 from pathlib import Path
 
@@ -8,28 +7,6 @@ from git.repo import Repo
 from unidiff import PatchedFile, PatchSet
 
 from riff.logger import logger
-from riff.violation import Violation
-
-
-def parse_ruff_output(ruff_stdout: str) -> tuple[Violation, ...]:
-    """
-    This method assumes stderr was empty
-    """
-    logger.debug(f"{ruff_stdout=}")
-
-    if not ruff_stdout:
-        logger.debug("No ruff output, assuming no violations")
-        return ()
-
-    try:
-        raw_violations = json.loads(ruff_stdout)
-    except json.JSONDecodeError:
-        logger.error("Could not parse Ruff output as JSON")
-        raise
-
-    violations = tuple(map(Violation.parse, raw_violations))
-    logger.debug(f"parsed {len(violations)} ruff violations")
-    return violations
 
 
 def parse_git_modified_lines(

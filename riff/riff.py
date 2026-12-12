@@ -1,76 +1,18 @@
-import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 from typing import NoReturn
 
 import typer
-from packaging.version import InvalidVersion, Version
 
 from riff.logger import logger
+from riff.ruff import RuffError, run_ruff, validate_ruff_installation
 from riff.utils import (
     parse_git_modified_lines,
-    parse_ruff_output,
     validate_repo_path,
 )
 from riff.violation import Violation
 
 app = typer.Typer(no_args_is_help=True, invoke_without_command=True)
-
-
-class ArgumentNotSupportedError(Exception): ...
-
-
-def run_ruff(ruff_args: list[str]) -> subprocess.CompletedProcess:
-    """
-    Run Ruff with the given arguments.
-
-    This function executes the 'ruff' command-line tool with the specified arguments.
-    It captures the output and exit code of the command and returns a `subprocess.CompletedProcess`
-    object containing this information.
-
-    Args:
-        ruff_args (list[str]): A list of arguments to be passed to the 'ruff' command.
-
-    Returns:
-        subprocess.CompletedProcess: A named tuple with the following attributes:
-            - args: The list of arguments used to launch the 'ruff' command.
-            - returncode: The exit status of the 'ruff' command process.
-            - stdout: The standard output (stdout) of the 'ruff' command as a string.
-            - stderr: The standard error (stderr) of the 'ruff' command as a string.
-    Raises:
-        ArgumentNotSupportedError: Raised if the `--output-format` argument is included in ruff_args.
-
-    Note:
-        If the `ruff` command exits with a non-zero status code, the returncode attribute
-        of the returned CompletedProcess object will reflect that status code.
-    """
-    if not ruff_args:
-        logger.debug("No ruff arguments provided, using default: '.'")
-        ruff_args = ["."]
-    elif "--output-format" in ruff_args:
-        logger.error("the `--output-format` argument is not (yet) supported")
-        raise ArgumentNotSupportedError
-    elif "check" in ruff_args:
-        logger.debug("Removing 'check' from ruff_args, it will be added later")
-        ruff_args.remove("check")
-
-    ruff_command = " ".join(
-        (
-            "ruff",
-            "check",
-            *ruff_args,
-            "--output-format=json",
-        )
-    )
-    logger.debug(f"running '{ruff_command}'")
-
-    return subprocess.run(  # noqa: S602
-        ruff_command,
-        shell=True,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
 
 
 def filter_violations(
@@ -114,36 +56,6 @@ def filter_violations(
     )
 
 
-def validate_ruff_installation() -> None:
-    """
-    Check whether ruff is installed, and its version is supported.
-    """
-
-    try:
-        ruff_version_process = subprocess.run(  # noqa: S603
-            ["ruff", "--version"],  # noqa: S607
-            check=True,
-            text=True,
-            capture_output=True,
-        )
-    except FileNotFoundError as e:
-        logger.exception("Make sure ruff is installed.")
-        raise typer.Exit(1) from e
-
-    try:
-        version = Version(
-            ruff_version_process.stdout.removeprefix("ruff ").rstrip("\n")
-        )
-        logger.debug(f"ruff {version=!s}")
-    except InvalidVersion as e:
-        logger.error(f"cannot parse version {version}")
-        raise typer.Exit(1) from e
-
-    if version < Version("0.0.291"):  # minimal version with --output-format
-        logger.error(f"Found Ruff {version!s}, but 0.0.291 or newer is required.")
-        typer.Exit(1)
-
-
 @app.command(
     context_settings={
         "allow_extra_args": True,
@@ -157,23 +69,20 @@ def main(  # dead: disable
     base_branch: str = "origin/main",
 ) -> NoReturn:
     validate_repo_path()  # raises if a repo isn't found at cwd or above
-    validate_ruff_installation()  # raises if ruff is not installed/outdated version
-
-    if not (modified_lines := parse_git_modified_lines(base_branch)):
-        logger.info("No git-modified lines detected, exiting.")
-        raise typer.Exit(0)
-
     try:
-        ruff_process_result = run_ruff(context.args)
-    except ArgumentNotSupportedError:
-        raise typer.Exit(1) from None  # no need for whole stack trace
-    if ruff_process_result.stderr:
-        logger.error(f"Ruff failed running, stderr:\n{ruff_process_result.stderr}")
-        raise typer.Exit(1)
+        validate_ruff_installation()
+
+        if not (modified_lines := parse_git_modified_lines(base_branch)):
+            logger.info("No git-modified lines detected, exiting.")
+            raise typer.Exit(0)
+
+        violations = run_ruff(context.args)
+    except RuffError:
+        raise typer.Exit(1) from None
 
     if not (
         filtered_violations := filter_violations(
-            violations=parse_ruff_output(ruff_process_result.stdout),
+            violations=violations,
             git_modified_lines=modified_lines,
             always_fail_on=always_fail_on,
         )
