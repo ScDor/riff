@@ -15,21 +15,23 @@ def _invoke(*args: str, check: bool) -> subprocess.CompletedProcess[str]:
     command = ["ruff", *args]
     logger.debug(f"running '{' '.join(command)}'")
     # Use the caller's installed Ruff and pass arguments without a shell.
-    return subprocess.run(  # noqa: S603
-        command, capture_output=True, text=True, check=check
-    )
+    try:
+        return subprocess.run(  # noqa: S603
+            command, capture_output=True, encoding="utf-8", check=check
+        )
+    except FileNotFoundError as error:
+        logger.exception("Make sure ruff is installed.")
+        raise RuffError from error
+    except (OSError, subprocess.CalledProcessError, UnicodeDecodeError) as error:
+        logger.error(f"Could not run Ruff: {error}")
+        raise RuffError from error
 
 
 def validate_ruff_installation() -> None:
     """
     Check whether ruff is installed, and its version is supported.
     """
-
-    try:
-        ruff_version_process = _invoke("--version", check=True)
-    except FileNotFoundError as error:
-        logger.exception("Make sure ruff is installed.")
-        raise RuffError from error
+    ruff_version_process = _invoke("--version", check=True)
 
     try:
         version = Version(
@@ -57,6 +59,9 @@ def run_ruff(ruff_args: list[str]) -> tuple[Violation, ...]:
     if result.stderr:
         logger.error(f"Ruff failed running, stderr:\n{result.stderr}")
         raise RuffError
+    if result.returncode not in (0, 1):
+        logger.error(f"Ruff check failed with status {result.returncode}")
+        raise RuffError
     return parse_ruff_output(result.stdout)
 
 
@@ -72,10 +77,16 @@ def parse_ruff_output(ruff_stdout: str) -> tuple[Violation, ...]:
 
     try:
         raw_violations = json.loads(ruff_stdout)
-    except json.JSONDecodeError:
+        if not isinstance(raw_violations, list):
+            logger.error("Expected a list of Ruff findings")
+            raise RuffError
+        violations = tuple(map(Violation.parse, raw_violations))
+    except json.JSONDecodeError as error:
         logger.error("Could not parse Ruff output as JSON")
-        raise
+        raise RuffError from error
+    except (AttributeError, KeyError, TypeError) as error:
+        logger.error("Expected Ruff JSON findings")
+        raise RuffError from error
 
-    violations = tuple(map(Violation.parse, raw_violations))
     logger.debug(f"parsed {len(violations)} ruff violations")
     return violations
