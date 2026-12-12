@@ -5,21 +5,21 @@ build-backend = "hatchling.build"
 [tool.ruff]
 lint.select = ["ALL"]
 lint.ignore = [
-    "COM812",
-    "D",
-    "E501",
-    "EM102",
-    "FBT",
-    "INP001",
-    "ISC001",
-    "S101",
-    "TRY003",
-    "TD",
-    "W293",
-    "EM101",
+    "COM812", "ISC001", # Conflicting with Ruff formatting.
+    "D203", "D213", # Prefer D211 and D212 over their conflicting alternatives.
 ]
 target-version = "py310"
 line-length = 88
+
+[tool.ruff.lint.per-file-ignores]
+# Preserve legacy docstring layout and long prose only where they occur.
+"riff/__init__.py" = ["D104"]
+"riff/logger.py" = ["D100"]
+"riff/riff.py" = ["D100", "D101", "D103", "D200", "D202", "D212", "D410", "D411", "D413", "E501"]
+"riff/utils.py" = ["D100", "D200", "D212", "D400", "D401", "D404", "D413", "D415", "E501"]
+"riff/violation.py" = ["D100", "D102", "D105", "D212", "D413"]
+# Unpackaged pytest modules use descriptive test names and assert.
+"riff/tests/*.py" = ["D100", "D103", "INP001", "S101"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "loguru".msg = "use riff.logger instead"
@@ -31,7 +31,6 @@ description = "Run ruff, but only fail on modified lines."
 authors = [{"name"="ScDor", "email"="scdor@users.noreply.github.com"},]
 license = "MIT"
 readme = "README.md"
-exclude = ["riff/release", "riff/tests"]
 requires-python = ">=3.10"
 
 dependencies = [
@@ -47,7 +46,6 @@ riff = "riff.riff:app"
 [project.optional-dependencies]
 dev = [
     "ruff == 0.8.3",
-    "pre-commit == 4.0.1",
     "pytest == 8.3.4",
     "ipykernel == 6.29.5",
     "toml == 0.10.2",
@@ -60,3 +58,17 @@ dev = [
 "Homepage" = "https://github.com/ScDor/riff"
 "Source" = "https://github.com/ScDor/riff"
 "Bug Tracker" = "https://github.com/ScDor/riff/issues"
+
+[dependency-groups]
+dev = [
+    "dead==1.5.2",
+    "hatchling", # Build with the backend and transitive dependencies in uv.lock.
+    # Standalone file checkers only. hk runs the hooks.
+    "pre-commit-hooks==5.0.0",
+    "ty",
+    "validate-pyproject[all]",
+]
+
+[tool.uv]
+# Renovate lock maintenance has no release timestamp. Age each candidate in uv.
+exclude-newer = "7 days"

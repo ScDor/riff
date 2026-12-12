@@ -1,24 +1,31 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
-  ],
-  "lockFileMaintenance": {
-    "enabled": true,
-    "automerge": true
-  },
-  "pre-commit": {
-    "enabled": true,
-    "automerge": true
-  },
+  "extends": ["config:recommended", ":enablePreCommit"],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "platformAutomerge": false,
+  "rebaseWhen": "conflicted",
+  "lockFileMaintenance": {"enabled": true},
   "packageRules": [
     {
+      "description": "uv enforces the seven-day cooldown per package during lock refreshes",
+      "matchManagers": ["pep621"],
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "minimumReleaseAge": null
+    },
+    {
       "groupName": "ruff",
-      "automerge": true,
-      "matchPackageNames": [
-        "/ruff/",
-        "/charliermarsh/ruff-pre-commit/"
-      ]
+      "matchPackageNames": ["/ruff/"]
+    },
+    {
+      "matchUpdateTypes": ["patch", "minor", "pin", "pinDigest", "digest", "lockFileMaintenance"],
+      "rebaseWhen": "behind-base-branch",
+      "automerge": true
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
+      "automerge": false
     }
   ]
 }

@@ -1,0 +1,43 @@
+[env]
+UV_PYTHON = "3.12.14"
+
+[tools]
+"github:astral-sh/uv" = "0.13.9"
+"github:jdx/hk" = "2.16.0"
+"github:apple/pkl" = "0.33.1"
+node = "24.22.3"
+"npm:jscpd" = "5.4.3"
+"npm:renovate" = "45.30.6"
+
+[tasks.install-hooks]
+run = "hk install --mise"
+
+[tasks.focus]
+run = '''
+#!/usr/bin/env bash
+if [ "$#" -eq 0 ]; then set -- --staged; else set -- --stash none -- "$@"; fi
+hk run pre-commit --check --no-stage "$@"
+'''
+
+[tasks.fix]
+run = "hk fix --no-stage"
+
+[tasks.test]
+run = "uv run --locked --all-extras pytest"
+
+[tasks.test-min]
+run = "uv run --locked --all-extras --isolated --python 3.10 pytest"
+
+[tasks.build]
+run = ["uv run --locked --all-extras uv build --no-sources --no-build-isolation", "mise run verify-dist"]
+
+[tasks.verify-dist]
+run = "uv run --locked --all-extras python -m tools.verify_dist"
+
+[tasks.check]
+run = [
+    "uv sync --locked --all-extras",
+    "hk check --all",
+    "mise run test",
+    "mise run build",
+]
