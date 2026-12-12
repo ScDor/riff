@@ -102,13 +102,13 @@ def parse_git_modified_lines(
 
 
 def detect_base_branch(repo: Repo) -> str:
-    main = "refs/remotes/origin/main"
-    master = "refs/remotes/origin/master"
-    refs = repo.git.for_each_ref(main, master, format="%(refname)").splitlines()
-    if main in refs:
-        return main
-    if master in refs:
-        return master
+    main_ref = "refs/remotes/origin/main"
+    master_ref = "refs/remotes/origin/master"
+    refs = repo.git.for_each_ref(main_ref, master_ref, format="%(refname)").splitlines()
+    if main_ref in refs:
+        return main_ref
+    if master_ref in refs:
+        return master_ref
     return "origin/main"
 
 
