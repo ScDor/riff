@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from riff.utils import parse_ruff_output
+from riff.ruff import parse_ruff_output
 from riff.violation import Violation
 
 
