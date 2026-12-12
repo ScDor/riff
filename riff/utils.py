@@ -18,8 +18,10 @@ def parse_ruff_output(ruff_stdout: str) -> tuple[Violation, ...]:
     logger.debug(f"{ruff_stdout=}")
 
     if not ruff_stdout:
-        logger.debug("No ruff output, assuming no violations")
-        return ()
+        typer.echo(
+            "Expected JSON on Ruff's stdout. Check for output redirection.", err=True
+        )
+        raise typer.Exit(1)
 
     try:
         raw_violations = json.loads(ruff_stdout)

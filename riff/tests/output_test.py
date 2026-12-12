@@ -69,7 +69,25 @@ def test_json_includes_always_fail_on(source: Path) -> None:
     assert [item["location"]["row"] for item in json.loads(result.stdout)] == [1, 2]
 
 
+@pytest.mark.parametrize(
+    "options", [[], ["--output-format", "text"], ["--format=json"]]
+)
+def test_redirected_ruff_report_is_not_clean(source: Path, options: list[str]) -> None:
+    result = run_riff(source, *options, "--output-file", "report.json")
+    assert result.exit_code == 1
+    assert not result.stdout
+    assert "Expected JSON on Ruff's stdout" in result.stderr
+
+
+def test_ruff_warning_takes_precedence_over_empty_json(source: Path) -> None:
+    # Ruff warns about these conflicting docstring rules even with no findings.
+    result = run_riff(source, "--format=json", "--select", "D203,D211")
+    assert result.exit_code == 1
+    assert not result.stdout
+
+
 def test_invalid_format() -> None:
     result = CliRunner().invoke(app, ["--format", "xml"])
-    assert result.exit_code == 2  # noqa: PLR2004
+    usage_error = 2
+    assert result.exit_code == usage_error
     assert not result.stdout
