@@ -7,14 +7,19 @@ lint.select = ["ALL"]
 lint.ignore = [
     "COM812", "ISC001", # Conflicting with Ruff formatting.
     "D203", "D213", # Prefer D211 and D212 over their conflicting alternatives.
-    "E501", # Allow long prose and URLs the formatter leaves intact.
 ]
 target-version = "py310"
 line-length = 88
 
 [tool.ruff.lint.per-file-ignores]
-"riff/**" = ["D"] # Preserve the existing package and test docstring style.
-"riff/tests/*.py" = ["INP001", "S101"] # Unpackaged pytest modules use assert.
+# Preserve legacy docstring layout and long prose only where they occur.
+"riff/__init__.py" = ["D104"]
+"riff/logger.py" = ["D100"]
+"riff/riff.py" = ["D100", "D101", "D103", "D200", "D202", "D212", "D410", "D411", "D413", "E501"]
+"riff/utils.py" = ["D100", "D200", "D212", "D400", "D401", "D404", "D413", "D415", "E501"]
+"riff/violation.py" = ["D100", "D102", "D105", "D212", "D413"]
+# Unpackaged pytest modules use descriptive test names and assert.
+"riff/tests/*.py" = ["D100", "D103", "INP001", "S101"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "loguru".msg = "use riff.logger instead"
