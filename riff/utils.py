@@ -70,7 +70,7 @@ def parse_git_modified_lines(
         }
 
     if repo is None:
-        repo = validate_repo_path()
+        repo = Repo(search_parent_directories=True)
     repo_root = Path(repo.working_tree_dir or Path(repo.git_dir).parent)
 
     result = {
