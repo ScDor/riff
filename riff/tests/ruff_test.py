@@ -69,3 +69,17 @@ def test_utf8_finding(tmp_path: Path) -> None:
     source.write_text("import café\n", encoding="utf-8")
     (finding,) = run_ruff(["--isolated", "--select", "F401", str(source)])
     assert "café" in finding.message
+
+
+@pytest.mark.parametrize("flag", ["--fix", "--fix-only"])
+def test_explicit_fix_mode_is_forwarded(
+    monkeypatch: pytest.MonkeyPatch, flag: str
+) -> None:
+    def capture(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess:
+        assert flag in command
+        assert "--no-fix" not in command
+        assert "--no-fix-only" not in command
+        return subprocess.CompletedProcess(command, 0, "[]")
+
+    monkeypatch.setattr(subprocess, "run", capture)
+    run_ruff([flag, "example.py"])
