@@ -1,12 +1,16 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", ":enablePreCommit"],
   "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
   "platformAutomerge": false,
   "rebaseWhen": "conflicted",
   "lockFileMaintenance": {"enabled": true},
   "packageRules": [
+    {
+      "groupName": "ruff",
+      "matchPackageNames": ["/ruff/"]
+    },
     {
       "matchUpdateTypes": ["patch", "minor", "pin", "pinDigest", "digest", "lockFileMaintenance"],
       "rebaseWhen": "behind-base-branch",

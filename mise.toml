@@ -29,24 +29,10 @@ run = "uv run --locked --all-extras pytest"
 run = "uv run --locked --all-extras --isolated --python 3.10 pytest"
 
 [tasks.build]
-run = ["uv build --no-sources", "mise run verify-dist"]
+run = ["uv run --locked --all-extras uv build --no-sources --no-build-isolation", "mise run verify-dist"]
 
 [tasks.verify-dist]
-run = '''
-uv run --locked --all-extras python - <<'PYTHON'
-from importlib.metadata import version
-from tarfile import open as open_tar
-from zipfile import ZipFile
-
-stem = f"dist/riff-{version('riff')}"
-with ZipFile(f"{stem}-py3-none-any.whl") as wheel:
-    corrupt = wheel.testzip()
-    if corrupt is not None:
-        raise SystemExit(f"Corrupt wheel member: {corrupt}")
-with open_tar(f"{stem}.tar.gz") as source:
-    source.getmembers()
-PYTHON
-'''
+run = "uv run --locked --all-extras python -m tools.verify_dist"
 
 [tasks.check]
 run = [

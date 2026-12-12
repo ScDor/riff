@@ -63,7 +63,13 @@ def test_filter_violations(
 
 
 @pytest.mark.parametrize(
-    ("options", "status"), [([], 0), (["--always-fail-on", "F401"], 1)]
+    ("options", "status"),
+    [
+        ([], 0),
+        (["--always-fail-on", "F401"], 1),
+        (["--always-fail-on", "F401", "--always-fail-on", "F841"], 1),
+        (["--always-fail-on", "F841", "--always-fail-on", "F401"], 1),
+    ],
 )
 def test_cli_filters_existing_violation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, options: list[str], status: int
