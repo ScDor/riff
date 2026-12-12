@@ -146,7 +146,7 @@ def validate_ruff_installation() -> None:
 def print_violations(
     violations: tuple[Violation, ...],
     output_format: OutputFormat,
-    print_github_annotation: bool,
+    annotation_root: Path | None,
 ) -> None:
     as_json = output_format is OutputFormat.JSON
     if as_json:
@@ -157,8 +157,8 @@ def print_violations(
     for violation in violations:
         if not as_json:
             logger.error(violation)
-        if print_github_annotation:
-            typer.echo(violation.github_annotation, err=as_json)
+        if annotation_root is not None:
+            typer.echo(violation.github_annotation_from(annotation_root), err=as_json)
 
 
 @app.command(
@@ -176,12 +176,13 @@ def main(  # dead: disable
         OutputFormat, typer.Option("--output-format", "--format")
     ] = OutputFormat.TEXT,
 ) -> NoReturn:
-    validate_repo_path()  # raises if a repo isn't found at cwd or above
+    repo_root = validate_repo_path()
+    annotation_root = repo_root if print_github_annotation else None
     validate_ruff_installation()  # raises if ruff is not installed/outdated version
 
     if not (modified_lines := parse_git_modified_lines(base_branch)):
         logger.info("No git-modified lines detected, exiting.")
-        print_violations((), output_format, print_github_annotation)
+        print_violations((), output_format, annotation_root)
         raise typer.Exit(0)
 
     ruff_process_result = run_ruff(context.args)
@@ -194,7 +195,7 @@ def main(  # dead: disable
         git_modified_lines=modified_lines,
         always_fail_on=always_fail_on,
     )
-    print_violations(filtered_violations, output_format, print_github_annotation)
+    print_violations(filtered_violations, output_format, annotation_root)
     if not filtered_violations:
         logger.success("No ruff violations found ⚡")
         raise typer.Exit(0)

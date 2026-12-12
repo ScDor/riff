@@ -63,6 +63,28 @@ def test_json_with_annotations(source: Path) -> None:
     assert "::error file=example.py,line=2," in result.stderr
 
 
+def test_annotation_from_subdirectory(
+    source: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subdir = source.parent / "src"
+    subdir.mkdir()
+    monkeypatch.chdir(subdir)
+    result = CliRunner().invoke(
+        app,
+        [
+            "--format=json",
+            "--print-github-annotation",
+            "--base-branch",
+            "HEAD",
+            "--isolated",
+            "..",
+        ],
+    )
+    assert result.exit_code == 1
+    assert len(json.loads(result.stdout)) == 1
+    assert "::error file=example.py,line=2," in result.stderr
+
+
 def test_json_includes_always_fail_on(source: Path) -> None:
     result = run_riff(source, "--output-format", "json", "--always-fail-on", "F401")
     assert result.exit_code == 1

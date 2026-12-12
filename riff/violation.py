@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import NamedTuple
 
@@ -34,7 +35,10 @@ class Violation(NamedTuple):
 
     @property
     def github_annotation(self: "Violation") -> str:
-        relative_path = self.path.relative_to(Path.cwd())
+        return self.github_annotation_from(Path.cwd())
+
+    def github_annotation_from(self, repo_root: Path) -> str:
+        relative_path = os.path.relpath(self.path, repo_root)
         annotation_parts = [f"::error file={relative_path}", f"line={self.line_start}"]
 
         if self.line_end:
