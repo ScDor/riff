@@ -1,8 +1,10 @@
 from pathlib import Path
 
 import pytest
+from git import Repo
 
 from riff.riff import filter_violations
+from riff.utils import parse_git_modified_lines
 from riff.violation import Violation
 
 
@@ -58,3 +60,33 @@ def test_filter_violations(
 
     assert len(result) == expected_violation_count
     assert len(modified_lines_result) == expected_violation_count
+
+
+def test_filter_violations_in_utf8_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.quotePath")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "true")
+    repo = Repo.init(tmp_path)
+    path = tmp_path / "café.py"
+    path.write_text("before()\nafter()\n", encoding="utf-8")
+    repo.index.add([path.name])
+    repo.index.commit("Initial file")
+    path.write_text("before()\nfirst()\n\nlast()\nafter()\n", encoding="utf-8")
+
+    violations = [
+        Violation(
+            error_code="F821",
+            path=path,
+            line_start=row,
+            message="Undefined name",
+            linter_name="Ruff",
+        )
+        for row in (1, 2, 4, 5)
+    ]
+
+    result = filter_violations(violations, parse_git_modified_lines("HEAD"), None)
+
+    assert [violation.line_start for violation in result] == [2, 4]

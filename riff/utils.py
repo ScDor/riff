@@ -72,7 +72,7 @@ def parse_git_modified_lines(
     result = {
         (repo_root / patched_file.path): parse_modified_lines(patched_file)
         for patched_file in PatchSet(
-            repo.git.diff(
+            repo.git(c="core.quotePath=false").diff(
                 base_branch,
                 ignore_blank_lines=True,
                 ignore_space_at_eol=True,
