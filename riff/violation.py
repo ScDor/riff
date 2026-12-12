@@ -2,6 +2,11 @@ import os
 from pathlib import Path
 from typing import NamedTuple
 
+# GitHub Actions toolkit's escapeProperty encoding for workflow commands.
+_GITHUB_PROPERTY_ESCAPES = str.maketrans(
+    {"%": "%25", "\r": "%0D", "\n": "%0A", ":": "%3A", ",": "%2C"}
+)
+
 
 class Violation(NamedTuple):
     """
@@ -38,7 +43,11 @@ class Violation(NamedTuple):
         return self.github_annotation_from(Path.cwd())
 
     def github_annotation_from(self, repo_root: Path) -> str:
-        relative_path = os.path.relpath(self.path, repo_root)
+        relative_path = (
+            Path(os.path.relpath(self.path, repo_root))
+            .as_posix()
+            .translate(_GITHUB_PROPERTY_ESCAPES)
+        )
         annotation_parts = [f"::error file={relative_path}", f"line={self.line_start}"]
 
         if self.line_end:

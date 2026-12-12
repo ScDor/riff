@@ -78,6 +78,19 @@ def test_github_annotation(
     assert violation.github_annotation == expected_annotation
 
 
+def test_annotation_escapes_github_file_property() -> None:
+    violation = Violation(
+        error_code="F401",
+        path=Path("/repo/src,legacy/100%:example.py"),
+        line_start=1,
+        message="Unused import",
+        linter_name="Ruff",
+    )
+    assert violation.github_annotation_from(Path("/repo")).startswith(
+        "::error file=src%2Clegacy/100%25%3Aexample.py,line=1::"
+    )
+
+
 def test_parse() -> None:
     raw_data = {
         "code": "E123",
