@@ -67,6 +67,7 @@ def test_filter_violations(
     [
         ([], 0),
         (["--always-fail-on", "F401"], 1),
+        (["--always-fail-on", "F841"], 0),
         (["--always-fail-on", "F401", "--always-fail-on", "F841"], 1),
         (["--always-fail-on", "F841", "--always-fail-on", "F401"], 1),
     ],
