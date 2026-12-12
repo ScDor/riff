@@ -1,5 +1,6 @@
 import gzip
 import tarfile
+from configparser import ConfigParser
 from importlib.metadata import version
 from pathlib import Path
 from zipfile import ZipFile
@@ -21,13 +22,19 @@ def verify_dist(dist: Path) -> None:
             message = f"Corrupt wheel member: {corrupt}"
             raise SystemExit(message)
         info = f"{stem}.dist-info"
-        for name in (*MODULES, f"{info}/METADATA", f"{info}/entry_points.txt"):
+        for name in (*MODULES, f"{info}/METADATA", f"{info}/WHEEL", f"{info}/RECORD"):
             if not archive.getinfo(name).file_size:
                 message = f"Empty wheel member: {name}"
                 raise SystemExit(message)
+        scripts = ConfigParser(interpolation=None)
+        scripts.optionxform = lambda optionstr: optionstr
+        scripts.read_string(archive.read(f"{info}/entry_points.txt").decode())
+        if scripts.get("console_scripts", "riff", fallback=None) != "riff.riff:app":
+            message = "Missing or incorrect riff console script"
+            raise SystemExit(message)
     with gzip.open(source, "rb") as stream:
         with tarfile.open(fileobj=stream, mode="r:") as package:
-            for name in (*MODULES, "pyproject.toml", "PKG-INFO"):
+            for name in (*MODULES, "pyproject.toml", "README.md", "PKG-INFO"):
                 member = package.getmember(f"{stem}/{name}")
                 if not member.isfile() or not member.size:
                     message = f"Invalid source member: {name}"
