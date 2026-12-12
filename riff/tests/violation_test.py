@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-from pytest_mock.plugin import MockerFixture
 
 from riff.violation import Violation
 
@@ -71,11 +70,8 @@ def test_violation_init() -> None:
 @pytest.mark.parametrize(
     ("violation", "expected_annotation"), VIOLATIONS_EXPECTED_ANNOTATIONS
 )
-def test_github_annotation(
-    violation: Violation, expected_annotation: str, mocker: MockerFixture
-) -> None:
-    mocker.patch.object(Path, "cwd", return_value=Path("/path/to/"))
-    assert violation.github_annotation == expected_annotation
+def test_github_annotation(violation: Violation, expected_annotation: str) -> None:
+    assert violation.github_annotation_from(Path("/path/to")) == expected_annotation
 
 
 def test_annotation_escapes_github_file_property() -> None:

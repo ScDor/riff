@@ -38,10 +38,6 @@ class Violation(NamedTuple):
     column_end: int | None = None
     raw: dict | None = None
 
-    @property
-    def github_annotation(self: "Violation") -> str:
-        return self.github_annotation_from(Path.cwd())
-
     def github_annotation_from(self, repo_root: Path) -> str:
         relative_path = (
             Path(os.path.relpath(self.path, repo_root))
