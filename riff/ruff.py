@@ -54,6 +54,14 @@ def run_ruff(ruff_args: list[str]) -> tuple[Violation, ...]:
     if "check" in args:
         args.remove("check")
 
+    # Keep reporting read-only even when Ruff enables fixes in configuration.
+    # Ruff rejects duplicate flags. Paths after "--" are never options.
+    options = args[: args.index("--")] if "--" in args else args
+    if "--fix" not in options and "--fix-only" not in options:
+        args[:0] = [
+            flag for flag in ("--no-fix", "--no-fix-only") if flag not in options
+        ]
+
     # Ruff exits 1 for findings, which Riff still needs to filter.
     result = _invoke("check", *args, "--output-format=json", check=False)
     if result.stderr:
