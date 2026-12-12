@@ -35,7 +35,8 @@ def test_missing_ruff(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("status", "output"), [(-9, ""), (2, ""), (0, "{}"), (0, "[null]"), (0, "[1]")]
+    ("status", "output"),
+    [(-9, ""), (1, ""), (2, ""), (0, "{}"), (0, "[null]"), (0, "[1]")],
 )
 def test_invalid_check_result(
     monkeypatch: pytest.MonkeyPatch, status: int, output: str

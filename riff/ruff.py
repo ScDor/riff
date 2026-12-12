@@ -62,6 +62,9 @@ def run_ruff(ruff_args: list[str]) -> tuple[Violation, ...]:
     if result.returncode not in (0, 1):
         logger.error(f"Ruff check failed with status {result.returncode}")
         raise RuffError
+    if result.returncode == 1 and not result.stdout:
+        logger.error("Ruff exited with status 1 without reporting findings")
+        raise RuffError
     return parse_ruff_output(result.stdout)
 
 
