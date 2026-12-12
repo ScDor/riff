@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 from git import Repo
+from git.exc import InvalidGitRepositoryError
 
 from riff.riff import filter_violations
 from riff.utils import parse_git_modified_lines
@@ -90,3 +91,11 @@ def test_filter_violations_in_utf8_path(
     result = filter_violations(violations, parse_git_modified_lines("HEAD"), None)
 
     assert [violation.line_start for violation in result] == [2, 4]
+
+
+def test_diff_outside_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(InvalidGitRepositoryError):
+        parse_git_modified_lines("HEAD")

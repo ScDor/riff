@@ -45,7 +45,7 @@ To pass other arguments to Riff (and Ruff), add the `args` key, e.g.
 ### Riff Arguments
 * `always-fail-on`: comma-separated list of Ruff error codes. When detected by Ruff, Riff will consider them as failures, even if they're not in lines modified in the current branch.
 * `print-github-annotation`: boolean (default `false`). When set to `true`, will add [GitHub Annotations](https://dailystuff.nl/blog/2023/extending-github-actions-with-annotations), making the violations more visible when reviewing code in GitHub's `Modified Files` tab.
-* `base-branch`: string (default `origin/main`). Change to `origin/master` or whatever your base branch is named.
+* `--base-branch` accepts a Git ref such as `HEAD` or `upstream/develop`. When omitted, Riff checks the locally available remote-tracking refs for `origin/main` and `origin/master`. It prefers `origin/main` when both exist and uses `origin/master` when only that ref exists. If neither exists, Riff still asks Git to diff against `origin/main`.
 
 ## Limitations
 * When using Ruff's `--fix` feature, Ruff will fix everything it is [configured](https://beta.ruff.rs/docs/configuration/) to, regardless of the modified lines. Riff cannot control this behavior.

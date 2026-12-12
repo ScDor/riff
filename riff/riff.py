@@ -1,13 +1,14 @@
 import subprocess
 from collections.abc import Iterable
 from pathlib import Path
-from typing import NoReturn
+from typing import Annotated, NoReturn
 
 import typer
 from packaging.version import InvalidVersion, Version
 
 from riff.logger import logger
 from riff.utils import (
+    detect_base_branch,
     parse_git_modified_lines,
     parse_ruff_output,
     validate_repo_path,
@@ -154,12 +155,19 @@ def main(  # dead: disable
     context: typer.Context,  # ruff args
     always_fail_on: list[str] = None,  # type:ignore[assignment] # noqa: RUF013  # typer doesn't support `| None`
     print_github_annotation: bool = False,
-    base_branch: str = "origin/main",
+    base_branch: Annotated[
+        str | None,
+        typer.Option(
+            help="Compare against this ref. Defaults to origin/main unless only origin/master exists."
+        ),
+    ] = None,
 ) -> NoReturn:
-    validate_repo_path()  # raises if a repo isn't found at cwd or above
+    repo = validate_repo_path()
     validate_ruff_installation()  # raises if ruff is not installed/outdated version
 
-    if not (modified_lines := parse_git_modified_lines(base_branch)):
+    if base_branch is None:
+        base_branch = detect_base_branch(repo)
+    if not (modified_lines := parse_git_modified_lines(base_branch, repo=repo)):
         logger.info("No git-modified lines detected, exiting.")
         raise typer.Exit(0)
 

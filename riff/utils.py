@@ -34,6 +34,8 @@ def parse_ruff_output(ruff_stdout: str) -> tuple[Violation, ...]:
 
 def parse_git_modified_lines(
     base_branch: str,
+    *,
+    repo: Repo | None = None,
 ) -> dict[Path, set[int]]:
     """
     Parse and return a dictionary mapping modified files to their changed line indices.
@@ -44,6 +46,7 @@ def parse_git_modified_lines(
 
     Args:
         base_branch (str): The base branch to compare modifications against.
+        repo: The validated repository, discovered from the current directory if omitted.
 
     Returns:
         Dict[Path, Set[int]]: A dictionary mapping modified files to sets of line indices that were added.
@@ -66,8 +69,9 @@ def parse_git_modified_lines(
             if line.is_added and line.value.strip() and line.target_line_no is not None
         }
 
-    repo = Repo(search_parent_directories=True)
-    repo_root = Path(repo.git_dir).parent
+    if repo is None:
+        repo = Repo(search_parent_directories=True)
+    repo_root = Path(repo.working_tree_dir or Path(repo.git_dir).parent)
 
     result = {
         (repo_root / patched_file.path): parse_modified_lines(patched_file)
@@ -97,23 +101,21 @@ def parse_git_modified_lines(
     return result
 
 
-def validate_repo_path() -> Path:
-    """
-    Validate and retrieve the repository path.
+def detect_base_branch(repo: Repo) -> str:
+    main_ref = "refs/remotes/origin/main"
+    master_ref = "refs/remotes/origin/master"
+    refs = repo.git.for_each_ref(main_ref, master_ref, format="%(refname)").splitlines()
+    if main_ref in refs:
+        return main_ref
+    if master_ref in refs:
+        return master_ref
+    return "origin/main"
 
-    This function attempts to identify the parent directory of the current Git repository.
-    It does so by searching upwards from the current working directory for the nearest Git repository.
-    If a valid Git repository is found, the function returns the resolved path of its parent directory.
-    If no Git repository is found, an error message is logged, and the application exits with a non-zero status.
 
-    Returns:
-        Path: The resolved path of the parent directory of the detected Git repository.
-
-    Raises:
-        typer.Exit: Raised with a status code of 1 if a Git repository is not found in the directory hierarchy.
-    """
+def validate_repo_path() -> Repo:
+    """Open the nearest Git repository or exit if none is found."""
     try:
-        return Path(git.Repo(search_parent_directories=True).git_dir).parent.resolve()
+        return Repo(search_parent_directories=True)
     except git.exc.InvalidGitRepositoryError:
         logger.error(f"Cannot detect repository in {Path.cwd()}")
         raise typer.Exit(1) from None  # no need for whole stack trace
