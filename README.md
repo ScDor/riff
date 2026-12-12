@@ -30,8 +30,8 @@ Ruff doesn't have a baseline feature, so Riff can come handy for enforcing Ruff 
 Copy this to your [`.pre-commit-config`](https://pre-commit.com/#plugins) file
 ####
 ```
-- repo: https://github.com/dorschw/riff
-  rev: v0.1
+- repo: https://github.com/ScDor/riff
+  rev: v0.2
   hooks:
   - id: riff
     additional_dependencies: ["ruff>=0.0.291"] # minimal is 0.0.291, consider using the latest version
@@ -43,13 +43,37 @@ To pass other arguments to Riff (and Ruff), add the `args` key, e.g.
 ```
 
 ### Riff Arguments
-* `always-fail-on`: comma-separated list of Ruff error codes. When detected by Ruff, Riff will consider them as failures, even if they're not in lines modified in the current branch.
+* `always-fail-on`: repeat this option for each Ruff error code. When detected by Ruff, Riff will consider them as failures, even if they're not in lines modified in the current branch.
 * `print-github-annotation`: boolean (default `false`). When set to `true`, will add [GitHub Annotations](https://dailystuff.nl/blog/2023/extending-github-actions-with-annotations), making the violations more visible when reviewing code in GitHub's `Modified Files` tab.
 * `base-branch`: string (default `origin/main`). Change to `origin/master` or whatever your base branch is named.
 
 ## Limitations
 * When using Ruff's `--fix` feature, Ruff will fix everything it is [configured](https://beta.ruff.rs/docs/configuration/) to, regardless of the modified lines. Riff cannot control this behavior.
-* Riff cannot _currently_ run Ruff with a `--output-format` configuration. (see [here](https://github.com/dorschw/riff/issues/9))
+* Riff cannot _currently_ run Ruff with a `--output-format` configuration. (see [here](https://github.com/ScDor/riff/issues/9))
 
 ## Alternatives
 * [GENWAY-AI/snaplint](https://github.com/GENWAY-AI/snaplint)
+
+## Development
+
+Riff supports Python 3.10 and newer. Install [mise](https://mise.jdx.dev/)
+2026.5.0, review and trust `mise.toml`, then run these commands from the repository root.
+
+```sh
+mise install
+mise run install-hooks
+mise run focus riff/riff.py
+mise run test riff/tests/riff_test.py
+mise run check
+```
+
+hk runs the repository hooks. The pre-commit integration above remains available
+to projects that consume Riff. With no paths, `mise run focus` selects staged
+files. It reads the working copy without fixing or staging changes. Use
+`mise run fix path/to/file.py` to apply fixes and review the diff before staging.
+
+Pre-push runs the all-file checks, including Ruff, ty, dead code, package and
+Renovate validation, and jscpd (zero existing clones). The full check also
+syncs dependencies from `uv.lock`, runs pytest, builds the wheel and source
+distribution, and checks both archives. Run `mise run test-min` for the
+separate Python 3.10 compatibility check.

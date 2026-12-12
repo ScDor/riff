@@ -1,0 +1,62 @@
+amends "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Config.pkl"
+
+import "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Builtins.pkl"
+
+local uv = "uv run --locked --all-extras "
+local fast = new Mapping<String, Step> {
+  ["newlines"] = Builtins.newlines
+  ["trailing-whitespace"] = Builtins.trailing_whitespace
+  ["json"] {
+    glob = "*.json"
+    exclude = ".vscode/**"
+    check = uv + "check-json {{files}}"
+  }
+  ["yaml"] {
+    glob = List("*.yaml", "*.yml")
+    check = uv + "check-yaml {{files}}"
+  }
+  ["test-names"] {
+    glob = "**/tests/**/*.py"
+    check = uv + "name-tests-test {{files}}"
+  }
+  ["docstrings"] {
+    glob = "*.py"
+    check = uv + "check-docstring-first {{files}}"
+  }
+  ["ruff"] {
+    glob = "*.py"
+    check = uv + "ruff check -- {{files}}"
+    fix = uv + "ruff check --fix -- {{files}}"
+  }
+  ["format"] {
+    glob = "*.py"
+    check = uv + "ruff format --check -- {{files}}"
+    fix = uv + "ruff format -- {{files}}"
+  }
+}
+
+hooks = new {
+  ["pre-commit"] {
+    fix = false
+    steps = fast
+  }
+  ["fix"] {
+    fix = true
+    steps = fast
+  }
+  ["pre-push"] {
+    steps {
+      ["all-files"] { check = "hk check --all" }
+    }
+  }
+  ["check"] {
+    steps {
+      ...fast
+      ["types"] { check = uv + "ty check riff" }
+      ["dead"] { check = uv + "dead" }
+      ["metadata"] { check = uv + "validate-pyproject pyproject.toml" }
+      ["renovate"] { check = "renovate-config-validator --no-global renovate.json" }
+      ["duplicates"] { check = "jscpd --threshold 0 riff" }
+    }
+  }
+}

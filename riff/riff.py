@@ -152,8 +152,8 @@ def validate_ruff_installation() -> None:
 )
 def main(  # dead: disable
     context: typer.Context,  # ruff args
-    always_fail_on: list[str] = None,  # type:ignore[assignment] # noqa: RUF013  # typer doesn't support `| None`
-    print_github_annotation: bool = False,
+    always_fail_on: list[str] | None = None,
+    print_github_annotation: bool = False,  # noqa: FBT001, FBT002  # Typer flag
     base_branch: str = "origin/main",
 ) -> NoReturn:
     validate_repo_path()  # raises if a repo isn't found at cwd or above

@@ -1,8 +1,10 @@
 from pathlib import Path
 
 import pytest
+from git import Repo
+from typer.testing import CliRunner
 
-from riff.riff import filter_violations
+from riff.riff import app, filter_violations
 from riff.violation import Violation
 
 
@@ -58,3 +60,34 @@ def test_filter_violations(
 
     assert len(result) == expected_violation_count
     assert len(modified_lines_result) == expected_violation_count
+
+
+@pytest.mark.parametrize(
+    ("options", "status"), [([], 0), (["--always-fail-on", "F401"], 1)]
+)
+def test_cli_filters_existing_violation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, options: list[str], status: int
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    repo = Repo.init(tmp_path)
+    source = tmp_path / "example.py"
+    source.write_text("import os\n", encoding="utf-8")
+    repo.index.add([source.name])
+    repo.index.commit("Initial import")
+    source.write_text("import os\nvalue = 1\n", encoding="utf-8")
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "--base-branch",
+            "HEAD",
+            *options,
+            "--isolated",
+            "--select",
+            "F401",
+            source.name,
+        ],
+    )
+    assert result.exit_code == status, result.output
+    if status:
+        assert "Found 1 ruff violations" in result.output

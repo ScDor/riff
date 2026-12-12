@@ -1,3 +1,7 @@
 .vscode/*
 *.pyc
 riff.log
+
+.tools/
+.venv/
+dist/

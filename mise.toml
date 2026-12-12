@@ -1,0 +1,57 @@
+[env]
+UV_PYTHON = "3.12.14"
+
+[tools]
+"github:astral-sh/uv" = "0.13.9"
+"github:jdx/hk" = "2.16.0"
+"github:apple/pkl" = "0.33.1"
+node = "24.22.3"
+"npm:jscpd" = "5.4.3"
+"npm:renovate" = "45.30.6"
+
+[tasks.install-hooks]
+run = "hk install --mise"
+
+[tasks.focus]
+run = '''
+#!/usr/bin/env bash
+if [ "$#" -eq 0 ]; then set -- --staged; else set -- --stash none -- "$@"; fi
+hk run pre-commit --check --no-stage "$@"
+'''
+
+[tasks.fix]
+run = "hk fix --no-stage"
+
+[tasks.test]
+run = "uv run --locked --all-extras pytest"
+
+[tasks.test-min]
+run = "uv run --locked --all-extras --isolated --python 3.10 pytest"
+
+[tasks.build]
+run = ["uv build --no-sources", "mise run verify-dist"]
+
+[tasks.verify-dist]
+run = '''
+uv run --locked --all-extras python - <<'PYTHON'
+from importlib.metadata import version
+from tarfile import open as open_tar
+from zipfile import ZipFile
+
+stem = f"dist/riff-{version('riff')}"
+with ZipFile(f"{stem}-py3-none-any.whl") as wheel:
+    corrupt = wheel.testzip()
+    if corrupt is not None:
+        raise SystemExit(f"Corrupt wheel member: {corrupt}")
+with open_tar(f"{stem}.tar.gz") as source:
+    source.getmembers()
+PYTHON
+'''
+
+[tasks.check]
+run = [
+    "uv sync --locked --all-extras",
+    "hk check --all",
+    "mise run test",
+    "mise run build",
+]
